@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b6e8a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Intérprete">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Intérprete de Bolso</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: uma coluna de leitura; idiomas no topo, tradução grande no meio, microfone fixo embaixo */
+:root{
+  --bg:#f3f5f7; --surface:#ffffff; --fg:#14202b; --muted:#5b6b78;
+  --accent:#0b6e8a; --accent-fg:#ffffff; --live:#c2410c; --ok:#15803d; --line:#d9e0e6;
+  --font-body:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-head:"Space Grotesk","Atkinson Hyperlegible",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e161d; --surface:#16222c; --fg:#e8eef2; --muted:#93a4b1;
+  --accent:#3fb6d6; --accent-fg:#06222b; --live:#fb923c; --ok:#4ade80; --line:#263643; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e161d; --surface:#16222c; --fg:#e8eef2; --muted:#93a4b1;
+  --accent:#3fb6d6; --accent-fg:#06222b; --live:#fb923c; --ok:#4ade80; --line:#263643; color-scheme:dark}
+[hidden]{display:none!important}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:17px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:14px;padding-block:14px 190px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font-family:var(--font-head);font-size:1.35rem;margin:0;letter-spacing:-.01em}
+.status{font-size:.95rem;color:var(--muted)}
+.status.on{color:var(--live);font-weight:700}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tool{font:inherit;font-size:.98rem;font-weight:700;border:1px solid var(--accent);color:var(--accent);background:var(--surface);border-radius:12px;padding:12px 10px;cursor:pointer}
+.painel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.painel ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px}
+.pill{font-weight:700;border-radius:999px;padding:4px 12px;font-size:.95rem;border:2px solid var(--muted);color:var(--muted)}
+.pill.ok{border-color:var(--ok);color:var(--ok)}
+.pill.no{border-color:var(--live);color:var(--live)}
+.langs{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:end}
+.langs label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;min-width:0}
+select{font:inherit;font-size:1.05rem;text-transform:none;letter-spacing:0;color:var(--fg);background:var(--surface);
+  border:1px solid var(--line);border-radius:10px;padding:10px 8px;width:100%}
+.swap{font:inherit;font-size:1.3rem;width:48px;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+.now{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;min-height:140px;display:flex;flex-direction:column;gap:8px}
+.now .orig{color:var(--muted);font-size:1rem;min-height:1.4em}
+.now .orig.partial{font-style:italic}
+.now .trad{font-family:var(--font-head);font-size:clamp(1.6rem,6.5vw,2.4rem);line-height:1.2;font-weight:700;text-wrap:balance}
+.now .trad.wait{color:var(--muted);font-weight:500;font-size:1.2rem}
+.hist{display:flex;flex-direction:column;gap:12px}
+.hist h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:6px 0 0;font-weight:700}
+.item{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:2px}
+.item .o{color:var(--muted);font-size:.95rem}
+.item .t{font-size:1.2rem}
+.msg{background:var(--surface);border:1px solid var(--live);border-radius:10px;padding:10px 12px;font-size:.98rem}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);
+  padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.bar .in{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:10px;align-items:center}
+.mic{flex:1;font:inherit;font-family:var(--font-head);font-weight:700;font-size:1.2rem;border:0;border-radius:14px;padding:16px;
+  background:var(--accent);color:var(--accent-fg);cursor:pointer}
+.mic.on{background:var(--live);color:#fff}
+.mic:disabled{opacity:.5;cursor:default}
+.voz{font:inherit;font-size:.95rem;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:14px;padding:12px;cursor:pointer;min-width:112px}
+.voz[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:700}
+form{display:flex;gap:8px}
+input[type=text]{flex:1;min-width:0;font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+form button{font:inherit;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:10px;padding:10px 14px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:no-preference){.mic.on{animation:pulse 1.6s ease-in-out infinite}}
+@keyframes pulse{50%{filter:brightness(1.12)}}
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+  <header>
+    <h1>Intérprete de Bolso</h1>
+    <span class="status" id="status">Parado</span>
+  </header>
+
+  <div class="tools">
+    <button class="tool" id="instalar" type="button">📲 Instalar no celular</button>
+    <button class="tool" id="ativarMic" type="button">🎙 Ativar microfone</button>
+  </div>
+  <div class="painel" id="painelMic" hidden>
+    <div class="pill" id="micPill"></div>
+    <div id="micTexto"></div>
+    <button class="mic" id="permitir" type="button" hidden>🎙 Permitir microfone</button>
+    <button class="tool" id="abrirPerm" type="button" hidden>Abrir permissões</button>
+  </div>
+  <div class="painel" id="painelInst" hidden>
+    <strong id="instTitulo">Como instalar</strong>
+    <ol id="instPassos"></ol>
+    <button class="tool" id="fecharInst" type="button">Fechar</button>
+  </div>
+
+  <div class="langs">
+    <label for="de">Ouvir em
+      <select id="de"></select>
+    </label>
+    <button class="swap" id="swap" type="button" aria-label="Inverter idiomas" title="Inverter idiomas">⇄</button>
+    <label for="para">Traduzir para
+      <select id="para"></select>
+    </label>
+  </div>
+
+  <div class="msg" id="msg" hidden></div>
+
+  <section class="now" aria-live="polite">
+    <div class="orig" id="orig">Exemplo: “Good morning, how can I help you?”</div>
+    <div class="trad" id="trad">Bom dia, como posso ajudar?</div>
+  </section>
+
+  <section class="hist" id="hist" hidden>
+    <h2>Antes</h2>
+  </section>
+</div>
+
+<div class="bar">
+  <div class="in">
+    <div class="row">
+      <button class="mic" id="mic" type="button">🎤 Começar a ouvir</button>
+      <button class="voz" id="voz" type="button" aria-pressed="false">🔈 Voz: não</button>
+    </div>
+    <form id="form" autocomplete="off">
+      <input type="text" id="texto" placeholder="Ou escreva (ou dite pelo teclado) aqui" aria-label="Texto para traduzir">
+      <button type="submit">Traduzir</button>
+    </form>
+  </div>
+</div>
+
+<script>
+(function(){
+  const IDIOMAS = [
+    {c:"pt", nome:"Português", reg:"pt-BR"},
+    {c:"en", nome:"Inglês", reg:"en-US"},
+    {c:"es", nome:"Espanhol", reg:"es-ES"},
+    {c:"fr", nome:"Francês", reg:"fr-FR"},
+    {c:"it", nome:"Italiano", reg:"it-IT"},
+    {c:"de", nome:"Alemão", reg:"de-DE"}
+  ];
+  const $ = id => document.getElementById(id);
+  const selDe = $("de"), selPara = $("para"), micBtn = $("mic"), vozBtn = $("voz");
+  const origEl = $("orig"), tradEl = $("trad"), histEl = $("hist"), statusEl = $("status"), msgEl = $("msg");
+
+  for (const sel of [selDe, selPara]) for (const l of IDIOMAS){
+    const o = document.createElement("option"); o.value = l.c; o.textContent = l.nome; sel.appendChild(o);
+  }
+  function ler(k, d){ try { return localStorage.getItem(k) || d; } catch(e){ return d; } }
+  function gravar(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
+  selDe.value = ler("de", "en"); selPara.value = ler("para", "pt");
+  const info = c => IDIOMAS.find(l => l.c === c) || IDIOMAS[0];
+
+  function aviso(t){ if (t){ msgEl.textContent = t; msgEl.hidden = false; } else msgEl.hidden = true; }
+  function status(t, on){ statusEl.textContent = t; statusEl.classList.toggle("on", !!on); }
+
+  // ---------- Tradução ----------
+  let sample = null;            // tradução pelo Claude (dentro do claude.ai)
+  let sampleNegado = false;
+  async function traduzirGoogle(texto, de, para){
+    const u = "https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=" + de + "&tl=" + para + "&q=" + encodeURIComponent(texto);
+    const r = await fetch(u);
+    if (!r.ok) throw new Error("http " + r.status);
+    const j = await r.json();
+    return (j[0] || []).map(p => p[0]).join("");
+  }
+  async function traduzirClaude(texto, de, para){
+    const p = "Você é um intérprete. Traduza o texto abaixo do " + info(de).nome + " para o " + info(para).nome +
+      ". É fala transcrita ao vivo: corrija pontuação, mantenha o sentido e o tom. Responda SOMENTE com a tradução, sem aspas e sem comentários.\n\nTexto:\n" + texto;
+    const { text } = await sample(p, { modelTier: "quick" });
+    return text.trim();
+  }
+  async function traduzir(texto, de, para){
+    if (de === para) return texto;
+    if (sample && !sampleNegado){
+      try { return await traduzirClaude(texto, de, para); }
+      catch(e){
+        if (e && (e.code === "not_granted" || e.code === "sampling_disabled" || e.code === "capability_disabled")) sampleNegado = true;
+        else if (e && e.code === "rate_limited") throw {msg:"Muitas traduções seguidas. Aguarde alguns segundos."};
+        // tenta o caminho gratuito abaixo
+      }
+    }
+    try { return await traduzirGoogle(texto, de, para); } catch(e){}
+    try {
+      const r = await fetch("https://api.mymemory.translated.net/get?langpair=" + de + "|" + para + "&q=" + encodeURIComponent(texto.slice(0, 480)));
+      const j = await r.json();
+      if (j && j.responseData && j.responseData.translatedText && j.responseStatus == 200) return j.responseData.translatedText;
+      throw new Error("mm");
+    }
+    catch(e){ throw {msg: sampleNegado ? "A tradução precisa da sua permissão. Recarregue a página e toque em Permitir." : "Sem internet ou tradução indisponível agora. Tente de novo."}; }
+  }
+
+  // ---------- Leitura em voz alta ----------
+  let falar = ler("voz", "nao") === "sim";
+  const temVoz = "speechSynthesis" in window;
+  if (!temVoz) vozBtn.hidden = true;
+  function pintarVoz(){ vozBtn.setAttribute("aria-pressed", falar ? "true" : "false"); vozBtn.textContent = falar ? "🔊 Voz: sim" : "🔈 Voz: não"; }
+  pintarVoz();
+  vozBtn.addEventListener("click", () => {
+    falar = !falar; gravar("voz", falar ? "sim" : "nao"); pintarVoz();
+    if (!falar && temVoz) speechSynthesis.cancel();
+    if (falar && temVoz){ try { const u = new SpeechSynthesisUtterance(" "); speechSynthesis.speak(u); } catch(e){} } // libera o áudio no celular
+  });
+  function dizer(texto){
+    if (!falar || !temVoz || !texto) return;
+    const reg = info(selPara.value).reg;
+    const u = new SpeechSynthesisUtterance(texto);
+    u.lang = reg;
+    const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.replace("_","-").toLowerCase().startsWith(reg.slice(0,2)));
+    if (v) u.voice = v;
+    u.rate = 1.05;
+    if (modo === "navegador" && ouvindo){ pausaPorVoz = true; try { rec.abort(); } catch(e){} }
+    u.onend = u.onerror = () => { if (pausaPorVoz){ pausaPorVoz = false; if (ouvindo) iniciarRec(); } };
+    speechSynthesis.speak(u);
+  }
+
+  // ---------- Tela ----------
+  let atual = null;   // {o, t}
+  function guardarAtual(){
+    if (!atual || !atual.t) return;
+    const d = document.createElement("div"); d.className = "item";
+    const o = document.createElement("div"); o.className = "o"; o.textContent = atual.o;
+    const t = document.createElement("div"); t.className = "t"; t.textContent = atual.t;
+    d.append(o, t);
+    histEl.insertBefore(d, histEl.children[1] || null);
+    while (histEl.children.length > 41) histEl.removeChild(histEl.lastChild);
+    histEl.hidden = false;
+  }
+  let fila = Promise.resolve();
+  function frase(texto){
+    texto = (texto || "").trim();
+    if (!texto) return;
+    const de = selDe.value, para = selPara.value;
+    const pedido = traduzir(texto, de, para).then(t => ({t}), e => ({erro: (e && e.msg) || "Falha na tradução."}));
+    fila = fila.then(async () => {
+      const r = await pedido;
+      if (r.erro){ aviso(r.erro); return; }
+      aviso("");
+      guardarAtual();
+      atual = {o: texto, t: r.t};
+      origEl.classList.remove("partial");
+      origEl.textContent = texto;
+      tradEl.classList.remove("wait");
+      tradEl.textContent = r.t;
+      dizer(r.t);
+    });
+  }
+  // tradução do trecho que ainda está sendo falado (só no modo gratuito)
+  let ultimoParcial = "", timerParcial = null, verParcial = 0;
+  function parcial(texto){
+    texto = (texto || "").trim();
+    if (!texto) return;
+    origEl.classList.add("partial");
+    origEl.textContent = texto + " …";
+    if (modo !== "navegador") { tradEl.classList.add("wait"); tradEl.textContent = "traduzindo…"; return; }
+    if (timerParcial) return;
+    timerParcial = setTimeout(async () => {
+      timerParcial = null;
+      const agora = origEl.textContent.replace(/ …$/, "");
+      if (agora === ultimoParcial || !origEl.classList.contains("partial")) return;
+      ultimoParcial = agora;
+      const v = ++verParcial;
+      try {
+        const t = await traduzirGoogle(agora, selDe.value, selPara.value);
+        if (v === verParcial && origEl.classList.contains("partial")){ tradEl.classList.remove("wait"); tradEl.textContent = t; }
+      } catch(e){}
+    }, 700);
+  }
+
+  // ---------- Microfone ----------
+  let modo = null;           // "claude" | "navegador" | null
+  let dic = null, rec = null, ouvindo = false, pausaPorVoz = false, wake = null;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  async function segurarTela(){ try { if (navigator.wakeLock) wake = await navigator.wakeLock.request("screen"); } catch(e){} }
+  function soltarTela(){ try { wake && wake.release(); } catch(e){} wake = null; }
+  function pintarMic(){
+    micBtn.classList.toggle("on", ouvindo);
+    micBtn.textContent = ouvindo ? "⏹ Parar" : "🎤 Começar a ouvir";
+    status(ouvindo ? "Ouvindo " + info(selDe.value).nome.toLowerCase() + "…" : "Parado", ouvindo);
+  }
+
+  function iniciarRec(){
+    rec = new SR();
+    rec.lang = info(selDe.value).reg;
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.onresult = ev => {
+      let inter = "";
+      for (let i = ev.resultIndex; i < ev.results.length; i++){
+        const r = ev.results[i];
+        if (r.isFinal) frase(r[0].transcript); else inter += r[0].transcript;
+      }
+      if (inter) parcial(inter);
+    };
+    rec.onerror = ev => {
+      if (ev.error === "not-allowed" || ev.error === "service-not-allowed"){
+        ouvindo = false; pintarMic(); soltarTela();
+        aviso("O celular não deixou usar o microfone. Libere o microfone para este site nas configurações do navegador e toque em Começar de novo.");
+      }
+    };
+    const este = rec;
+    rec.onend = () => { if (rec === este && ouvindo && !pausaPorVoz) setTimeout(() => { if (rec === este && ouvindo && !pausaPorVoz) iniciarRec(); }, 150); };
+    try { rec.start(); } catch(e){}
+  }
+
+  micBtn.addEventListener("click", () => {
+    aviso("");
+    if (ouvindo){ parar(); return; }
+    if (dic){
+      modo = "claude";
+      const p = dic.start({ language: info(selDe.value).reg });
+      p.catch(e => {
+        ouvindo = false; pintarMic(); soltarTela();
+        const c = e && e.code;
+        if (c === "not_granted") aviso("O microfone não foi liberado. Toque nos três pontinhos do artefato > Permissões e ative o ditado.");
+        else if (c === "unavailable") aviso("O ouvido do Claude não atende esse idioma neste aparelho. Troque o idioma ou use o campo de texto.");
+        else if (c === "rate_limited") aviso("O microfone está ocupado. Tente de novo em alguns segundos.");
+        else if (c !== "stopped" && c !== "dismissed") aviso("Não consegui ligar o microfone. Tente de novo.");
+      });
+      ouvindo = true; pintarMic(); segurarTela();
+      return;
+    }
+    if (SR){
+      modo = "navegador"; ouvindo = true; pintarMic(); segurarTela(); iniciarRec();
+      return;
+    }
+    aviso("Este navegador não escuta a fala. No Android, abra no Chrome; no iPhone, use o microfone do teclado no campo de texto.");
+  });
+
+  function parar(){
+    ouvindo = false; pintarMic(); soltarTela();
+    if (modo === "claude" && dic) dic.stop().catch(() => {});
+    if (modo === "navegador" && rec){ try { rec.stop(); } catch(e){} }
+  }
+
+  function trocouIdioma(){
+    gravar("de", selDe.value); gravar("para", selPara.value);
+    if (ouvindo){
+      if (modo === "navegador"){ try { rec.abort(); } catch(e){} }
+      else { parar(); aviso("Idioma trocado. Toque em Começar a ouvir de novo."); }
+    }
+    pintarMic();
+  }
+  selDe.addEventListener("change", trocouIdioma);
+  selPara.addEventListener("change", trocouIdioma);
+  $("swap").addEventListener("click", () => { const a = selDe.value; selDe.value = selPara.value; selPara.value = a; trocouIdioma(); });
+
+  $("form").addEventListener("submit", ev => {
+    ev.preventDefault();
+    const i = $("texto"); const t = i.value; i.value = "";
+    frase(t);
+  });
+
+  // ---------- Dentro do claude.ai: microfone e tradução do Claude ----------
+  if (window.claude && window.claude.use){
+    window.claude.use("sample").then(s => { sample = s; }).catch(() => {});
+    window.claude.use("dictation").then(d => {
+      if (!d) return;
+      dic = d;
+      d.onPartial(({text}) => { if (text) parcial(text); });
+      d.onFinal(({text}) => frase(text));
+      d.onState(({state, reason}) => {
+        if (state === "idle"){
+          ouvindo = false; pintarMic(); soltarTela();
+          if (reason === "hidden") aviso("A tela saiu do ar e o microfone parou. Toque em Começar a ouvir de novo.");
+          else if (reason === "time_limit") aviso("Uma hora de escuta seguida. Toque em Começar a ouvir para continuar.");
+          else if (reason === "upstream_error") aviso("O microfone falhou. Toque em Começar a ouvir de novo.");
+        } else if (state === "listening"){ ouvindo = true; pintarMic(); }
+      });
+    }).catch(() => {});
+  }
+  if (!SR && !(window.claude && window.claude.use)){
+    status("Sem microfone neste navegador", false);
+  }
+
+  // ---------- Instalar no celular ----------
+  const ua = navigator.userAgent || "";
+  const ehIphone = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const ehAndroid = /Android/i.test(ua);
+  let pedidoInstalar = null;
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedidoInstalar = e; });
+  function passos(titulo, lista){
+    $("instTitulo").textContent = titulo;
+    const ol = $("instPassos"); ol.textContent = "";
+    for (const p of lista){ const li = document.createElement("li"); li.textContent = p; ol.appendChild(li); }
+    $("painelInst").hidden = false;
+  }
+  $("instalar").addEventListener("click", async () => {
+    let instalado = false;
+    try { instalado = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch(e){}
+    if (instalado){ passos("✅ O app já está instalado", ["Abra pelo ícone Intérprete de Bolso na tela inicial."]); return; }
+    if (pedidoInstalar){
+      try {
+        pedidoInstalar.prompt();
+        const r = await pedidoInstalar.userChoice;
+        pedidoInstalar = null;
+        if (r && r.outcome === "accepted"){ passos("✅ Instalado", ["O ícone Intérprete de Bolso já está na tela inicial."]); return; }
+      } catch(e){}
+    }
+    if (ehIphone) passos("Instalar no iPhone", [
+      "Abra este link no Safari.",
+      "Toque no botão Compartilhar: o quadrado com a seta para cima, na barra de baixo.",
+      "Role a lista e toque em “Adicionar à Tela de Início”.",
+      "Toque em “Adicionar”. O ícone aparece na tela inicial."
+    ]);
+    else if (ehAndroid) passos("Instalar no Android", [
+      "Abra este link no Chrome.",
+      "Toque nos três pontinhos ⋮ no canto de cima.",
+      "Toque em “Adicionar à tela inicial” (ou “Instalar app”).",
+      "Toque em “Adicionar”. O ícone aparece na tela inicial."
+    ]);
+    else passos("Instalar no celular", [
+      "Abra este mesmo endereço no celular.",
+      "Android: no Chrome, toque nos três pontinhos ⋮ e em “Adicionar à tela inicial”.",
+      "iPhone: no Safari, toque em Compartilhar e em “Adicionar à Tela de Início”."
+    ]);
+  });
+  $("fecharInst").addEventListener("click", () => { $("painelInst").hidden = true; });
+
+  // ---------- Ativar microfone ----------
+  let perms = null;
+  if (window.claude && window.claude.use) window.claude.use("permissions").then(p => { perms = p; }).catch(() => {});
+  function mostrarMic(estado, texto, comBotao){
+    const pill = $("micPill");
+    pill.className = "pill" + (estado === "ok" ? " ok" : estado === "no" ? " no" : "");
+    pill.textContent = estado === "ok" ? "✅ Microfone ativado" : estado === "no" ? "⚠️ Microfone bloqueado" : "⏳ Aguardando sua resposta…";
+    $("micTexto").textContent = texto || "";
+    $("abrirPerm").hidden = !comBotao;
+    $("painelMic").hidden = false;
+  }
+  const dicaBloqueio = ehIphone
+    ? "No iPhone: abra Ajustes > Safari > Microfone e escolha “Permitir”. Depois volte aqui e toque em Ativar microfone."
+    : "No Android: toque no cadeado ao lado do endereço do site (ou nos três pontinhos ⋮ > Configurações > Configurações do site > Microfone) e escolha “Permitir”. Depois toque em Ativar microfone de novo.";
+  async function microfoneDoNavegador(){
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      mostrarMic("no", ehIphone
+        ? "Pelo link do Claude, o iPhone não libera o microfone para o app. Use o campo de texto com o microfone do teclado."
+        : "Este navegador não libera o microfone. No Android, abra no Chrome.");
+      return;
+    }
+    mostrarMic("wait", "Se o celular perguntar, toque em “Permitir”.");
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+      s.getTracks().forEach(t => t.stop());
+      mostrarMic("ok", "Pronto. Toque em “Começar a ouvir”.");
+    } catch(e){
+      const n = e && e.name;
+      if (n === "NotFoundError") mostrarMic("no", "Não achei microfone neste aparelho.");
+      else mostrarMic("no", (dic === null && window.claude && ehIphone)
+        ? "Pelo link do Claude, o iPhone não libera o microfone para o app. Use o campo de texto com o microfone do teclado."
+        : dicaBloqueio);
+    }
+  }
+  $("ativarMic").addEventListener("click", async () => {
+    if (perms && dic){
+      let st = "unavailable";
+      try { st = await perms.state("dictation"); } catch(e){}
+      if (st === "prompt"){
+        mostrarMic("wait", "Toque em “Permitir” na pergunta que apareceu.");
+        try { st = (await perms.request(["dictation"])).dictation || st; } catch(e){}
+      }
+      if (st === "granted"){ mostrarMic("ok", "Pronto. Toque em “Começar a ouvir”. Se o celular perguntar de novo, toque em “Permitir”."); return; }
+      if (st === "denied"){ mostrarMic("no", "O microfone foi recusado para este app. Toque em “Abrir permissões” e ative o Ditado. " + dicaBloqueio, true); return; }
+    }
+    microfoneDoNavegador();
+  });
+  // ---------- Aviso do microfone logo na abertura ----------
+  const noClaude = !!(window.claude && window.claude.use);
+  const avisoSemMic = ehIphone
+    ? "No iPhone, o Claude não deixa nenhum app usar o microfone, nem no aplicativo do Claude nem no Safari. Para ouvir no iPhone, o app precisa de um endereço próprio na internet."
+    : "Dentro do aplicativo do Claude o microfone não funciona. Abra este mesmo link no Chrome do celular (entrando na sua conta do Claude) e toque em Permitir.";
+  function botaoPermitir(mostrar){ $("permitir").hidden = !mostrar; }
+  async function pedirNoClaude(){
+    let st = "unavailable";
+    try { st = await perms.state("dictation"); } catch(e){}
+    if (st === "prompt"){
+      mostrarMic("wait", "Toque em “Permitir” na pergunta que apareceu.");
+      try { st = (await perms.request(["dictation", "sample"])).dictation || st; } catch(e){}
+    }
+    if (st === "granted"){ botaoPermitir(false); mostrarMic("ok", "Pronto. Toque em “Começar a ouvir”. Se o celular perguntar de novo, toque em “Permitir”."); }
+    else if (st === "denied"){ botaoPermitir(false); mostrarMic("no", "O microfone foi recusado para este app. Toque em “Abrir permissões” e ative o Ditado.", true); }
+    else { botaoPermitir(true); mostrarMic("wait", "Toque no botão abaixo para liberar o microfone."); }
+  }
+  $("permitir").addEventListener("click", () => {
+    if (noClaude && perms && dic) pedirNoClaude();
+    else { botaoPermitir(false); microfoneDoNavegador(); }
+  });
+  async function verificarNaAbertura(){
+    if (noClaude){
+      const d = await window.claude.use("dictation").catch(() => null);
+      perms = perms || await window.claude.use("permissions").catch(() => null);
+      if (!d){
+        mostrarMic("no", avisoSemMic);
+        $("micPill").textContent = "⚠️ Microfone indisponível aqui";
+        micBtn.disabled = true; micBtn.textContent = "🎤 Microfone indisponível aqui";
+        return;
+      }
+      if (perms) pedirNoClaude();
+      else { botaoPermitir(true); mostrarMic("wait", "Toque no botão abaixo para liberar o microfone."); }
+      return;
+    }
+    if (!SR){ mostrarMic("no", ehIphone ? "Abra este endereço no Safari." : "Abra este endereço no Chrome."); return; }
+    let st = "prompt";
+    try { st = (await navigator.permissions.query({ name: "microphone" })).state; } catch(e){}
+    if (st === "granted"){ mostrarMic("ok", "Pronto. Toque em “Começar a ouvir”."); return; }
+    if (st === "denied"){ mostrarMic("no", dicaBloqueio); return; }
+    botaoPermitir(true);
+    mostrarMic("wait", "Para traduzir, o app precisa ouvir. Toque em “Permitir microfone” e depois em “Permitir”.");
+    if (!ehIphone) { try { await microfoneDoNavegador(); botaoPermitir($("micPill").classList.contains("no") === false && !$("micPill").classList.contains("ok")); } catch(e){} }
+  }
+  verificarNaAbertura();
+
+  $("abrirPerm").addEventListener("click", async () => {
+    if (!perms) return;
+    try { await perms.manage(); const st = await perms.state("dictation"); if (st === "granted") mostrarMic("ok", "Pronto. Toque em “Começar a ouvir”."); }
+    catch(e){ $("micTexto").textContent = "Toque nos três pontinhos do app no Claude > Permissões e ative o Ditado."; }
+  });
+})();
+</script>
+
+<script>
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function(){});
+</script>
+</body>
+</html>
